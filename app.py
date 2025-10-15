@@ -5,15 +5,22 @@ from PIL import Image
 import torch
 from transformers import CLIPProcessor, CLIPModel
 from sklearn.metrics.pairwise import cosine_similarity
+import os
 
-# Load products and embeddings as before
+# Load products and embeddings
 with open('data/products.json', 'r') as f:
     products = json.load(f)
 embeddings = np.array([p['embedding'] for p in products])
 
-model = CLIPModel.from_pretrained('openai/clip-vit-base-patch32')
-processor = CLIPProcessor.from_pretrained('openai/clip-vit-base-patch32')
-model.eval()
+# Load CLIP model and processor
+@st.cache_resource
+def load_model():
+    model = CLIPModel.from_pretrained('openai/clip-vit-base-patch32')
+    processor = CLIPProcessor.from_pretrained('openai/clip-vit-base-patch32')
+    model.eval()
+    return model, processor
+
+model, processor = load_model()
 
 def extract_embedding(image):
     inputs = processor(images=image, return_tensors="pt")
@@ -36,5 +43,10 @@ if file is not None:
         results = find_similar_products(image, top_k=5)
     st.header("Top Matches")
     for result in results:
-        st.image(result['local_image_path'], width=100)
+        # Use the correct path for images
+        img_path = result['local_image_path']
+        if os.path.exists(img_path):
+            st.image(img_path, width=100)
+        else:
+            st.write(f"Image not found: {img_path}")
         st.write(f"**{result['name']}** | Category: {result['category']} | Score: {result['similarity_score']:.3f}")
